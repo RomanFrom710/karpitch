@@ -2,14 +2,88 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>karpitch</title>
+  <title>Karpitch — Karaoke Pitch Player</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
-  <button id="button">Start</button>
-  <canvas id="canvas" width="400" height="400"></canvas>
-  <div id="drop" style="height: 300px; width: 300px; background: red"></div>
-  <p id="lyrics"></p>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <h1>Karpitch</h1>
+        <p class="subtitle">Karaoke MIDI player with real-time pitch control</p>
+      </div>
+      <div class="status-badges" aria-live="polite">
+        <span id="mic-badge" class="badge badge-muted">Mic: Off</span>
+        <span id="pitch-badge" class="badge">Pitch: —</span>
+        <span id="accuracy-badge" class="badge">Accuracy: —</span>
+      </div>
+    </header>
+
+    <div id="error-banner" class="error-banner" role="alert" hidden>
+      <span id="error-message"></span>
+      <button id="error-dismiss" class="btn-ghost" type="button" aria-label="Dismiss error">Dismiss</button>
+    </div>
+
+    <section id="drop" class="drop-zone" aria-label="MIDI or KAR file upload">
+      <div class="drop-zone-content">
+        <div class="song-info">
+          <strong id="song-title">No file loaded</strong>
+          <span id="load-status" class="load-status">Drop a .kar or .mid file here, or choose one from your device</span>
+        </div>
+        <div class="drop-actions">
+          <label class="btn btn-primary" for="file-input">Choose .kar / .mid file</label>
+          <input id="file-input" type="file" accept=".kar,.mid,.midi" hidden>
+        </div>
+      </div>
+      <div id="progress-track" class="progress-track" hidden>
+        <div id="progress-fill" class="progress-fill"></div>
+      </div>
+    </section>
+
+    <section class="controls-bar" aria-label="Playback and microphone controls">
+      <div class="transport-group">
+        <button id="play-pause-btn" class="btn btn-primary" type="button" disabled>Play</button>
+        <button id="stop-btn" class="btn" type="button" disabled>Stop</button>
+        <button id="mic-btn" class="btn" type="button">Enable Mic</button>
+      </div>
+
+      <div class="seek-group">
+        <input id="seek-bar" type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek position" disabled>
+        <span id="time-display" class="time-display">00:00 / 00:00</span>
+      </div>
+
+      <div class="track-group">
+        <label class="track-label" for="vocal-track">Vocal track</label>
+        <select id="vocal-track" class="select-input" disabled>
+          <option value="">None</option>
+        </select>
+        <label class="checkbox-label">
+          <input id="mute-vocal" type="checkbox" disabled>
+          <span>Mute vocal guide</span>
+        </label>
+      </div>
+    </section>
+
+    <main class="stage">
+      <div class="visualizer-card">
+        <div class="visualizer-header">
+          <span class="section-title">Pitch Roll</span>
+          <div class="legend">
+            <span class="legend-item"><i class="dot dot-target"></i>Target melody</span>
+            <span class="legend-item"><i class="dot dot-hit"></i>On pitch</span>
+            <span class="legend-item"><i class="dot dot-close"></i>Close</span>
+            <span class="legend-item"><i class="dot dot-miss"></i>Off pitch</span>
+          </div>
+        </div>
+        <canvas id="canvas" width="900" height="320"></canvas>
+      </div>
+
+      <section class="lyrics-card" aria-label="Synchronized lyrics">
+        <div id="lyrics" class="lyrics-container"></div>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="/src/index.js"></script>
 </body>
