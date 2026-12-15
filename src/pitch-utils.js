@@ -1,8 +1,27 @@
 export const MIN_VOCAL_HZ = 65; // ~C2
 export const MAX_VOCAL_HZ = 1100; // ~C#6
-export const DEFAULT_CLARITY_THRESHOLD = 0.9;
+export const DEFAULT_CLARITY_THRESHOLD = 0.8;
+export const MIN_MIC_RMS = 0.006;
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+/**
+ * Computes the root-mean-square (RMS) amplitude of an audio sample buffer.
+ *
+ * @param {ArrayLike<number>} buffer
+ * @returns {number}
+ */
+export function computeRms(buffer) {
+  if (!buffer || buffer.length === 0) {
+    return 0;
+  }
+  let sumSquares = 0;
+  for (let i = 0; i < buffer.length; i += 1) {
+    const sample = buffer[i];
+    sumSquares += sample * sample;
+  }
+  return Math.sqrt(sumSquares / buffer.length);
+}
 
 /**
  * Converts a frequency in Hz to a continuous MIDI note number (A4 = 440 Hz = 69).

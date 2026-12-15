@@ -3,6 +3,8 @@ import {
   MIN_VOCAL_HZ,
   MAX_VOCAL_HZ,
   DEFAULT_CLARITY_THRESHOLD,
+  MIN_MIC_RMS,
+  computeRms,
   frequencyToMidi,
   midiToPitchClass,
   midiToNoteName,
@@ -49,6 +51,7 @@ export class PianoRollVisualizer {
     this.hitFrames = 0;
     this.lastUiDispatchMs = 0;
     this.animationFrameId = null;
+    this._wasPlaying = false;
 
     this.width = 0;
     this.height = 0;
@@ -83,6 +86,7 @@ export class PianoRollVisualizer {
 
     if (analyserNode) {
       this.detector = PitchDetector.forFloat32Array(analyserNode.fftSize);
+      this.detector.clarityThreshold = 0.85;
       this.pitchBuffer = new Float32Array(analyserNode.fftSize);
     } else {
       this.detector = null;
@@ -122,6 +126,7 @@ export class PianoRollVisualizer {
         midi: null,
         noteName: '—',
         clarity: 0,
+        rms: 0,
         status: null,
         accuracyPercent: null,
       });
@@ -184,10 +189,14 @@ export class PianoRollVisualizer {
     }
 
     this.analyserNode.getFloatTimeDomainData(this.pitchBuffer);
+    const rms = computeRms(this.pitchBuffer);
     const [hz, clarity] = this.detector.findPitch(this.pitchBuffer, this.sampleRate);
 
     const isVoiced =
-      clarity >= DEFAULT_CLARITY_THRESHOLD && hz >= MIN_VOCAL_HZ && hz <= MAX_VOCAL_HZ;
+      rms >= MIN_MIC_RMS &&
+      clarity >= DEFAULT_CLARITY_THRESHOLD &&
+      hz >= MIN_VOCAL_HZ &&
+      hz <= MAX_VOCAL_HZ;
 
     let sample = null;
     if (isVoiced) {
@@ -231,6 +240,7 @@ export class PianoRollVisualizer {
         midi: sample ? sample.midi : null,
         noteName: sample ? sample.noteName : '—',
         clarity: sample ? sample.clarity : clarity,
+        rms,
         status: sample ? sample.status : null,
         accuracyPercent,
       });
@@ -246,6 +256,11 @@ export class PianoRollVisualizer {
     const height = this.height;
 
     const playing = this.isPlaying();
+    if (playing !== this._wasPlaying) {
+      // Switching between song time and wall-clock time changes the timeline epoch
+      this._wasPlaying = playing;
+      this.pitchHistory = [];
+    }
     const songTimeSec = this.getTimeSec();
     const timelineSec = playing ? songTimeSec : nowMs / 1000;
     const activeTarget = playing ? this._findActiveTargetNote(songTimeSec) : null;
@@ -396,6 +411,19 @@ export class PianoRollVisualizer {
     }
   }
 
+  _clampedPitchY(midi) {
+    const rawY = this._midiToY(midi);
+    const minY = 12;
+    const maxY = Math.max(minY, this.height - 12);
+    if (rawY < minY) {
+      return { y: minY, outOfRange: 'high' };
+    }
+    if (rawY > maxY) {
+      return { y: maxY, outOfRange: 'low' };
+    }
+    return { y: rawY, outOfRange: null };
+  }
+
   _drawPitchTrail(ctx, timelineSec, playheadX, pxPerSec, currentSample) {
     if (this.pitchHistory.length > 1) {
       ctx.lineWidth = 3;
@@ -411,9 +439,9 @@ export class PianoRollVisualizer {
         }
 
         const x1 = playheadX + (prev.timeSec - timelineSec) * pxPerSec;
-        const y1 = this._midiToY(prev.midi);
+        const y1 = this._clampedPitchY(prev.midi).y;
         const x2 = playheadX + (curr.timeSec - timelineSec) * pxPerSec;
-        const y2 = this._midiToY(curr.midi);
+        const y2 = this._clampedPitchY(curr.midi).y;
 
         ctx.strokeStyle = STATUS_COLORS[curr.status] || STATUS_COLORS.free;
         ctx.beginPath();
@@ -424,12 +452,24 @@ export class PianoRollVisualizer {
     }
 
     if (currentSample) {
-      const y = this._midiToY(currentSample.midi);
+      const { y, outOfRange } = this._clampedPitchY(currentSample.midi);
       const color = STATUS_COLORS[currentSample.status] || STATUS_COLORS.free;
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(playheadX, y, 6, 0, Math.PI * 2);
+      if (outOfRange === 'high') {
+        ctx.moveTo(playheadX, y - 7);
+        ctx.lineTo(playheadX - 6, y + 4);
+        ctx.lineTo(playheadX + 6, y + 4);
+        ctx.closePath();
+      } else if (outOfRange === 'low') {
+        ctx.moveTo(playheadX, y + 7);
+        ctx.lineTo(playheadX - 6, y - 4);
+        ctx.lineTo(playheadX + 6, y - 4);
+        ctx.closePath();
+      } else {
+        ctx.arc(playheadX, y, 6, 0, Math.PI * 2);
+      }
       ctx.fill();
 
       ctx.strokeStyle = '#ffffff';

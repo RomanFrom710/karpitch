@@ -84,6 +84,31 @@ body {
   color: #86efac;
 }
 
+.badge-mic {
+  gap: 8px;
+}
+
+.mic-level-bar {
+  width: 44px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  display: inline-block;
+}
+
+.mic-level-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--hit);
+  transition: width 0.06s linear;
+}
+
+.select-mic {
+  max-width: 190px;
+}
+
 .error-banner {
   display: flex;
   align-items: center;

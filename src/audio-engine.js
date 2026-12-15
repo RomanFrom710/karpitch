@@ -87,12 +87,14 @@ function playPercussion(audioContext, noiseBuffer, noteNumber, velocity) {
  * and MIDI playback lifecycle.
  */
 export class AudioEngine {
-  constructor({ onEnded } = {}) {
+  constructor({ onEnded, onMicEnded } = {}) {
     this.audioContext = null;
     this.noiseBuffer = null;
     this.analyserNode = null;
     this.micStream = null;
     this.micSource = null;
+    this.micSilentGain = null;
+    this.selectedMicDeviceId = null;
 
     this.instrumentCache = new Map();
     this.activePrograms = new Map(); // `${track}_${channel}` -> program number
@@ -107,6 +109,7 @@ export class AudioEngine {
     this._baseTimeSec = 0;
     this._playStartedMs = 0;
     this._onEnded = onEnded || null;
+    this._onMicEnded = onMicEnded || null;
   }
 
   /**
@@ -142,33 +145,91 @@ export class AudioEngine {
   }
 
   /**
-   * Enables microphone capture once and exposes an AnalyserNode for pitch detection.
+   * Lists available audio input devices (labels are populated once permission is granted).
    *
+   * @returns {Promise<MediaDeviceInfo[]>}
+   */
+  async getAudioInputDevices() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      return [];
+    }
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((device) => device.kind === 'audioinput');
+  }
+
+  /**
+   * Enables microphone capture and exposes an AnalyserNode for pitch detection.
+   * Connects the analyser through a zero-gain node to destination so Chromium
+   * actively pulls audio frames without causing speaker feedback.
+   *
+   * @param {string | null} deviceId
    * @returns {Promise<AnalyserNode>}
    */
-  async enableMicrophone() {
+  async enableMicrophone(deviceId = null) {
     const audioContext = await this.ensureAudioContext();
-    if (this.analyserNode && this.micStream) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error('Microphone access requires a secure context (open via http://localhost or HTTPS).');
+    }
+
+    if (this.analyserNode && this.micStream && (!deviceId || deviceId === this.selectedMicDeviceId)) {
+      if (audioContext.state === 'suspended') {
+        await audioContext.resume();
+      }
       return this.analyserNode;
     }
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('Microphone access is not available in this browser context.');
+    if (this.micStream) {
+      this.disableMicrophone();
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+    const audioConstraints = {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: true,
+    };
+    if (deviceId) {
+      audioConstraints.deviceId = { exact: deviceId };
+    }
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+    } catch (err) {
+      if (err && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } else {
+        throw err;
+      }
+    }
+
+    // Re-resume in case the browser suspended AudioContext during the permission prompt
+    if (audioContext.state === 'suspended') {
+      await audioContext.resume();
+    }
 
     this.micStream = stream;
     this.micSource = audioContext.createMediaStreamSource(stream);
     this.analyserNode = audioContext.createAnalyser();
     this.analyserNode.fftSize = 2048;
+
+    this.micSilentGain = audioContext.createGain();
+    this.micSilentGain.gain.value = 0;
+
     this.micSource.connect(this.analyserNode);
+    this.analyserNode.connect(this.micSilentGain);
+    this.micSilentGain.connect(audioContext.destination);
+
+    const activeTrack = stream.getAudioTracks()[0];
+    this.selectedMicDeviceId = activeTrack?.getSettings?.().deviceId || deviceId || null;
+
+    if (activeTrack) {
+      activeTrack.onended = () => {
+        this.disableMicrophone();
+        if (this._onMicEnded) {
+          this._onMicEnded();
+        }
+      };
+    }
 
     return this.analyserNode;
   }
@@ -177,17 +238,26 @@ export class AudioEngine {
    * Stops microphone capture and disconnects its audio graph.
    */
   disableMicrophone() {
+    if (this.micSilentGain) {
+      this.micSilentGain.disconnect();
+      this.micSilentGain = null;
+    }
+    if (this.analyserNode) {
+      this.analyserNode.disconnect();
+      this.analyserNode = null;
+    }
     if (this.micSource) {
       this.micSource.disconnect();
       this.micSource = null;
     }
     if (this.micStream) {
       for (const track of this.micStream.getTracks()) {
+        track.onended = null;
         track.stop();
       }
       this.micStream = null;
     }
-    this.analyserNode = null;
+    this.selectedMicDeviceId = null;
   }
 
   isMicrophoneEnabled() {

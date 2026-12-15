@@ -15,12 +15,15 @@ const errorMessageEl = document.getElementById('error-message');
 const errorDismissBtn = document.getElementById('error-dismiss');
 
 const micBadge = document.getElementById('mic-badge');
+const micBadgeWrapper = micBadge.parentElement;
+const micLevelFill = document.getElementById('mic-level-fill');
 const pitchBadge = document.getElementById('pitch-badge');
 const accuracyBadge = document.getElementById('accuracy-badge');
 
 const playPauseBtn = document.getElementById('play-pause-btn');
 const stopBtn = document.getElementById('stop-btn');
 const micBtn = document.getElementById('mic-btn');
+const micDeviceSelect = document.getElementById('mic-device');
 const seekBar = document.getElementById('seek-bar');
 const timeDisplay = document.getElementById('time-display');
 const vocalTrackSelect = document.getElementById('vocal-track');
@@ -133,6 +136,12 @@ const audioEngine = new AudioEngine({
     updateTransportUi();
     updateTimeUi(currentSong ? currentSong.durationSec : 0);
   },
+  onMicEnded: () => {
+    visualizer.setAnalyser(null, 44100);
+    visualizer.resetHistory();
+    setMicUiState(false);
+    showError('Microphone input was disconnected.');
+  },
 });
 
 const visualizer = new PianoRollVisualizer(canvas, {
@@ -144,7 +153,11 @@ const visualizer = new PianoRollVisualizer(canvas, {
       updateTimeUi(timeSec);
     }
   },
-  onPitchUpdate: ({ hz, noteName, accuracyPercent }) => {
+  onPitchUpdate: ({ hz, noteName, rms, accuracyPercent }) => {
+    const levelPct = audioEngine.isMicrophoneEnabled()
+      ? Math.min(100, Math.round(Math.sqrt(Math.max(0, rms || 0)) * 220))
+      : 0;
+    micLevelFill.style.width = `${levelPct}%`;
     pitchBadge.textContent = hz ? `Pitch: ${noteName} (${Math.round(hz)} Hz)` : 'Pitch: —';
     accuracyBadge.textContent =
       accuracyPercent !== null ? `Accuracy: ${accuracyPercent}%` : 'Accuracy: —';
@@ -152,27 +165,68 @@ const visualizer = new PianoRollVisualizer(canvas, {
 });
 visualizer.start();
 
+function setMicUiState(enabled) {
+  micBtn.textContent = enabled ? 'Mute Mic' : 'Enable Mic';
+  micBadge.textContent = enabled ? 'Mic: Listening' : 'Mic: Off';
+  micBadge.classList.toggle('badge-muted', !enabled);
+  micBadgeWrapper.classList.toggle('badge-active', enabled);
+  if (!enabled) {
+    micLevelFill.style.width = '0%';
+  }
+}
+
+async function refreshMicDevices() {
+  try {
+    const devices = await audioEngine.getAudioInputDevices();
+    micDeviceSelect.innerHTML = '';
+
+    if (devices.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = 'Default microphone';
+      micDeviceSelect.appendChild(opt);
+      micDeviceSelect.disabled = true;
+      return;
+    }
+
+    devices.forEach((device, idx) => {
+      const opt = document.createElement('option');
+      opt.value = device.deviceId;
+      opt.textContent = device.label || `Microphone ${idx + 1}`;
+      micDeviceSelect.appendChild(opt);
+    });
+
+    if (audioEngine.selectedMicDeviceId) {
+      micDeviceSelect.value = audioEngine.selectedMicDeviceId;
+    }
+    micDeviceSelect.disabled = false;
+  } catch {
+    // Ignore device enumeration failures on restricted browsers
+  }
+}
+
+async function activateMicrophone(deviceId = null) {
+  const analyserNode = await audioEngine.enableMicrophone(deviceId);
+  visualizer.setAnalyser(analyserNode, audioEngine.getSampleRate());
+  setMicUiState(true);
+  await refreshMicDevices();
+}
+
 async function toggleMicrophone() {
   clearError();
   if (audioEngine.isMicrophoneEnabled()) {
     audioEngine.disableMicrophone();
     visualizer.setAnalyser(null, 44100);
     visualizer.resetHistory();
-    micBtn.textContent = 'Enable Mic';
-    micBadge.textContent = 'Mic: Off';
-    micBadge.classList.add('badge-muted');
-    micBadge.classList.remove('badge-active');
+    setMicUiState(false);
     return;
   }
 
   try {
-    const analyserNode = await audioEngine.enableMicrophone();
-    visualizer.setAnalyser(analyserNode, audioEngine.getSampleRate());
-    micBtn.textContent = 'Mute Mic';
-    micBadge.textContent = 'Mic: Listening';
-    micBadge.classList.remove('badge-muted');
-    micBadge.classList.add('badge-active');
+    const chosenDevice = micDeviceSelect.value || null;
+    await activateMicrophone(chosenDevice);
   } catch (err) {
+    setMicUiState(false);
     showError(err?.message || 'Microphone access was denied or is unavailable.');
   }
 }
@@ -232,6 +286,23 @@ async function handleFileSelection(file) {
 
 errorDismissBtn.addEventListener('click', clearError);
 micBtn.addEventListener('click', toggleMicrophone);
+
+micDeviceSelect.addEventListener('change', async () => {
+  if (!audioEngine.isMicrophoneEnabled()) {
+    return;
+  }
+  clearError();
+  try {
+    await activateMicrophone(micDeviceSelect.value || null);
+  } catch (err) {
+    setMicUiState(false);
+    showError(err?.message || 'Failed to switch microphone input.');
+  }
+});
+
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', refreshMicDevices);
+}
 
 playPauseBtn.addEventListener('click', async () => {
   if (!currentSong) {
@@ -327,3 +398,4 @@ window.addEventListener('keydown', (e) => {
 
 updateTransportUi();
 updateTimeUi(0);
+refreshMicDevices();

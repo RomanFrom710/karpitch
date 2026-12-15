@@ -5,6 +5,7 @@ import {
   midiToPitchClass,
   midiToNoteName,
   getPitchAccuracy,
+  computeRms,
 } from './pitch-utils';
 
 describe('pitch-utils', () => {
@@ -37,5 +38,11 @@ describe('pitch-utils', () => {
     expect(getPitchAccuracy(61.0, 60).status).toBe('close');
     expect(getPitchAccuracy(58.5, 60).status).toBe('close');
     expect(getPitchAccuracy(62.1, 60).status).toBe('miss');
+  });
+
+  it('computes RMS amplitude for silent and non-silent buffers', () => {
+    expect(computeRms(new Float32Array(0))).toBe(0);
+    expect(computeRms(new Float32Array([0, 0, 0, 0]))).toBe(0);
+    expect(computeRms(new Float32Array([0.5, -0.5, 0.5, -0.5]))).toBeCloseTo(0.5, 6);
   });
 });

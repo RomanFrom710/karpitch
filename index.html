@@ -14,7 +14,12 @@
         <p class="subtitle">Karaoke MIDI player with real-time pitch control</p>
       </div>
       <div class="status-badges" aria-live="polite">
-        <span id="mic-badge" class="badge badge-muted">Mic: Off</span>
+        <span class="badge badge-mic">
+          <span id="mic-badge" class="badge-text badge-muted">Mic: Off</span>
+          <span id="mic-level-bar" class="mic-level-bar" title="Microphone input level" aria-hidden="true">
+            <span id="mic-level-fill" class="mic-level-fill"></span>
+          </span>
+        </span>
         <span id="pitch-badge" class="badge">Pitch: —</span>
         <span id="accuracy-badge" class="badge">Accuracy: —</span>
       </div>
@@ -54,6 +59,10 @@
       </div>
 
       <div class="track-group">
+        <label class="track-label" for="mic-device">Mic input</label>
+        <select id="mic-device" class="select-input select-mic" disabled>
+          <option value="">Default microphone</option>
+        </select>
         <label class="track-label" for="vocal-track">Vocal track</label>
         <select id="vocal-track" class="select-input" disabled>
           <option value="">None</option>
