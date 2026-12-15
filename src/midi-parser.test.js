@@ -110,4 +110,30 @@ describe('parseMidiFile', () => {
     expect(song.tempoMap.length).toBeGreaterThan(1);
     expect(song.durationSec).toBeGreaterThan(60);
   });
+
+  it('extracts Windows-1251 lyrics and KAR metadata from Романс.kar without @ headers in lines', () => {
+    const karPath = path.resolve(process.cwd(), 'Романс.kar');
+    const buffer = fs.readFileSync(karPath);
+    const song = parseMidiFile(buffer);
+
+    expect(song.lyrics.hasLyrics).toBe(true);
+    expect(song.lyrics.metadata.language).toBe('RUS');
+    expect(song.lyrics.metadata.titles.some((t) => t.includes('Сплин: "Романс"'))).toBe(true);
+
+    const firstLineText = song.lyrics.lines[0].tokens.map((t) => t.text).join('');
+    expect(firstLineText).toContain('И лампа не го');
+    for (const line of song.lyrics.lines) {
+      const fullLine = line.tokens.map((t) => t.text).join('');
+      expect(fullLine.startsWith('@')).toBe(false);
+      expect(fullLine).not.toContain('\uFFFD');
+    }
+  });
+
+  it('returns hasLyrics: false for a plain MIDI file without text events', () => {
+    const midi = buildSyntheticMidi();
+    const song = parseMidiFile(midi);
+
+    expect(song.lyrics.hasLyrics).toBe(false);
+    expect(song.lyrics.lines).toEqual([]);
+  });
 });

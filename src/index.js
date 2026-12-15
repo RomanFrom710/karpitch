@@ -1,16 +1,19 @@
 import { PitchDetector } from 'pitchy';
 import { AudioEngine } from './audio-engine';
+import { LyricsView } from './lyrics-view';
 
 const canvas = document.getElementById('canvas');
 const context = canvas.getContext('2d');
 const dropZone = document.getElementById('drop');
+const lyricsContainer = document.getElementById('lyrics');
 
 const audioEngine = new AudioEngine();
+const lyricsView = new LyricsView(lyricsContainer);
 let animationFrameId = null;
 let detector = null;
 let pitchBuffer = null;
 
-function startPitchLoop() {
+function ensureRenderLoop() {
   if (animationFrameId !== null) {
     return;
   }
@@ -27,6 +30,7 @@ function startPitchLoop() {
         context.fillRect(200, Math.round(pitch), 20, 20);
       }
     }
+    lyricsView.update(audioEngine.getCurrentTimeSec());
     animationFrameId = window.requestAnimationFrame(renderFrame);
   };
 
@@ -37,7 +41,7 @@ async function initMicrophone() {
   const analyserNode = await audioEngine.enableMicrophone();
   detector = PitchDetector.forFloat32Array(analyserNode.fftSize);
   pitchBuffer = new Float32Array(analyserNode.fftSize);
-  startPitchLoop();
+  ensureRenderLoop();
 }
 
 document.getElementById('button').addEventListener('click', () => {
@@ -58,7 +62,9 @@ dropZone.addEventListener('drop', async (e) => {
   try {
     await initMicrophone().catch(() => {});
     const arrayBuffer = await file.arrayBuffer();
-    await audioEngine.loadSong(arrayBuffer);
+    const { song } = await audioEngine.loadSong(arrayBuffer);
+    lyricsView.setLyrics(song.lyrics);
+    ensureRenderLoop();
     await audioEngine.play();
   } catch (err) {
     console.error('Failed to play MIDI file:', err);

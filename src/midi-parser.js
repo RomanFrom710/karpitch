@@ -170,6 +170,113 @@ export function guessVocalTrack(tracks) {
 }
 
 /**
+ * Extracts KAR metadata (@T, @L, etc.) and time-synced lyric lines from raw MIDI text events.
+ *
+ * @param {Array<{ tick: number, track: number, type: number, bytes: Uint8Array }>} rawTextEvents
+ * @param {Array<{ tick: number, timeSec: number, microsecondsPerBeat: number }>} tempoMap
+ * @param {number} division
+ * @returns {{ metadata: { titles: string[], language: string | null, info: string[] }, lines: Array<object>, hasLyrics: boolean }}
+ */
+export function extractLyrics(rawTextEvents, tempoMap, division) {
+  const metadata = {
+    titles: [],
+    language: null,
+    info: [],
+  };
+
+  if (!rawTextEvents || rawTextEvents.length === 0) {
+    return { metadata, lines: [], hasLyrics: false };
+  }
+
+  const decoded = rawTextEvents.map((event) => ({
+    tick: event.tick,
+    type: event.type,
+    text: decodeTextBytes(event.bytes),
+  }));
+
+  const hasDedicatedLyricEvents = decoded.some((event) => event.type === 0x05 && event.text.trim().length > 0);
+  const rawTokens = [];
+
+  for (const event of decoded) {
+    const trimmed = event.text.trim();
+    if (event.type === 0x01 && trimmed.startsWith('@')) {
+      const tag = trimmed[1];
+      const payload = trimmed.slice(2).trim();
+      if (tag === 'T' && payload) {
+        metadata.titles.push(payload);
+      } else if (tag === 'L' && payload) {
+        metadata.language = payload;
+      } else if (trimmed.length > 2) {
+        metadata.info.push(trimmed);
+      }
+      continue;
+    }
+
+    if (hasDedicatedLyricEvents && event.type !== 0x05) {
+      continue;
+    }
+
+    if (event.text.length === 0) {
+      continue;
+    }
+
+    rawTokens.push({
+      tick: event.tick,
+      startSec: tickToSeconds(event.tick, tempoMap, division),
+      rawText: event.text,
+    });
+  }
+
+  const lines = [];
+  let currentTokens = [];
+
+  const flushLine = () => {
+    if (currentTokens.length > 0) {
+      lines.push({
+        tokens: currentTokens,
+        startSec: currentTokens[0].startSec,
+        endSec: currentTokens[currentTokens.length - 1].endSec,
+      });
+      currentTokens = [];
+    }
+  };
+
+  for (let i = 0; i < rawTokens.length; i += 1) {
+    const token = rawTokens[i];
+    const nextToken = rawTokens[i + 1];
+    const endSec = nextToken ? Math.max(token.startSec + 0.05, nextToken.startSec) : token.startSec + 1.0;
+
+    // Normalize CR/LF and KAR line delimiters (/ for new line, \ for new stanza)
+    const normalized = token.rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    const startsNewLine = /^[/\\\n]/.test(normalized);
+
+    if (startsNewLine) {
+      flushLine();
+    }
+
+    const cleaned = normalized.replace(/^[/\\\n]+/, '').replace(/[\r\n]+/g, ' ');
+    if (cleaned.length === 0) {
+      continue;
+    }
+
+    currentTokens.push({
+      text: cleaned,
+      tick: token.tick,
+      startSec: token.startSec,
+      endSec,
+    });
+  }
+
+  flushLine();
+
+  return {
+    metadata,
+    lines,
+    hasLyrics: lines.length > 0,
+  };
+}
+
+/**
  * Parses a Standard MIDI File (.mid / .kar) buffer into tracks, notes,
  * tempo map, and required General MIDI program numbers.
  *
@@ -386,6 +493,8 @@ export function parseMidiFile(input) {
     };
   });
 
+  const lyrics = extractLyrics(rawTextEvents, tempoMap, division);
+
   return {
     format,
     division,
@@ -394,6 +503,6 @@ export function parseMidiFile(input) {
     tempoMap,
     tracks,
     requiredPrograms: Array.from(requiredProgramsSet).sort((a, b) => a - b),
-    rawTextEvents,
+    lyrics,
   };
 }
