@@ -2,17 +2,18 @@
   "name": "karpitch",
   "version": "1.0.0",
   "description": "Karaoke player with pitch control",
-  "main": "src/index.js",
+  "type": "module",
   "scripts": {
-    "start": "parcel index.html --open"
+    "dev": "vite --open",
+    "start": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/RomanFrom710/karpitch.git"
   },
-  "browserslist": [
-    "last 1 Chrome versions"
-  ],
   "author": "Roman Chaley",
   "license": "ISC",
   "bugs": {
@@ -20,12 +21,13 @@
   },
   "homepage": "https://github.com/RomanFrom710/karpitch#readme",
   "dependencies": {
-    "midi-player-js": "^2.0.5",
-    "pitchy": "^1.0.4",
+    "midi-player-js": "^2.0.16",
+    "pitchy": "^4.1.0",
     "soundfont-player": "^0.12.0",
     "windows-1251": "^1.0.0"
   },
   "devDependencies": {
-    "parcel": "^1.12.4"
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
   }
 }

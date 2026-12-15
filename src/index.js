@@ -1,25 +1,24 @@
-import {findPitch} from 'pitchy';
+import { PitchDetector } from 'pitchy';
 import MidiPlayer from 'midi-player-js';
 import Soundfont from 'soundfont-player';
 
 import instrumentNames from './instruments';
-import {PROGRAM_CHANGE, NOTE_ON, NOTE_OFF} from './midi-events';
+import { PROGRAM_CHANGE, NOTE_ON, NOTE_OFF } from './midi-events';
 
 const canvas = document.getElementById('canvas');
 const context = canvas.getContext('2d');
 
-function updatePitch(analyserNode, sampleRate) {
-  const data = new Float32Array(analyserNode.fftSize);
-  analyserNode.getFloatTimeDomainData(data);
-  const [pitch, clarity] = findPitch(data, sampleRate);
- 
+function updatePitch(analyserNode, detector, buffer, sampleRate) {
+  analyserNode.getFloatTimeDomainData(buffer);
+  const [pitch, clarity] = detector.findPitch(buffer, sampleRate);
+
   if (pitch < 400 && clarity > 0.95) {
     context.fillStyle = 'white';
     context.fillRect(0, 0, 400, 400);
     context.fillStyle = 'black';
     context.fillRect(200, Math.round(pitch), 20, 20);
   }
-  window.requestAnimationFrame(() => updatePitch(analyserNode, sampleRate));
+  window.requestAnimationFrame(() => updatePitch(analyserNode, detector, buffer, sampleRate));
 }
 
 let audioContext;
@@ -67,5 +66,7 @@ async function start() {
   const stream = await navigator.mediaDevices.getUserMedia({audio: true})
   let sourceNode = audioContext.createMediaStreamSource(stream);
   sourceNode.connect(analyserNode);
-  updatePitch(analyserNode, audioContext.sampleRate);
+  const detector = PitchDetector.forFloat32Array(analyserNode.fftSize);
+  const buffer = new Float32Array(analyserNode.fftSize);
+  updatePitch(analyserNode, detector, buffer, audioContext.sampleRate);
 }
