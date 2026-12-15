@@ -9,6 +9,8 @@ import {
   midiToPitchClass,
   midiToNoteName,
   getPitchAccuracy,
+  clampTranspose,
+  transposeNote,
 } from './pitch-utils';
 
 const STATUS_COLORS = {
@@ -36,6 +38,11 @@ export class PianoRollVisualizer {
     this.isPlaying = isPlaying || (() => false);
     this.onPitchUpdate = onPitchUpdate || null;
     this.onFrame = onFrame || null;
+
+    this.rawVocalNotes = [];
+    this.rawMinNote = null;
+    this.rawMaxNote = null;
+    this.transposeSemitones = 0;
 
     this.vocalNotes = [];
     this.minMidi = 48; // C3
@@ -94,26 +101,64 @@ export class PianoRollVisualizer {
     }
   }
 
-  setVocalNotes(notes, minNote = null, maxNote = null) {
-    this.vocalNotes = Array.isArray(notes) ? notes : [];
-
-    if (minNote !== null && maxNote !== null && this.vocalNotes.length > 0) {
-      let min = minNote - 4;
-      let max = maxNote + 4;
-      const minSpan = 16;
-      if (max - min < minSpan) {
-        const pad = Math.ceil((minSpan - (max - min)) / 2);
-        min -= pad;
-        max += pad;
-      }
-      this.minMidi = Math.max(24, min);
-      this.maxMidi = Math.min(108, max);
-    } else {
+  _applyVocalNotesAndRange() {
+    if (this.rawVocalNotes.length === 0) {
+      this.vocalNotes = [];
       this.minMidi = 48;
       this.maxMidi = 72;
+      return;
     }
 
+    const offset = this.transposeSemitones;
+    this.vocalNotes = this.rawVocalNotes.map((note) => ({
+      ...note,
+      noteNumber: transposeNote(note.noteNumber, offset),
+    }));
+
+    let minNote = this.rawMinNote !== null ? transposeNote(this.rawMinNote, offset) : Infinity;
+    let maxNote = this.rawMaxNote !== null ? transposeNote(this.rawMaxNote, offset) : -Infinity;
+
+    if (!Number.isFinite(minNote) || !Number.isFinite(maxNote)) {
+      minNote = Infinity;
+      maxNote = -Infinity;
+      for (const note of this.vocalNotes) {
+        if (note.noteNumber < minNote) minNote = note.noteNumber;
+        if (note.noteNumber > maxNote) maxNote = note.noteNumber;
+      }
+    }
+
+    let min = minNote - 4;
+    let max = maxNote + 4;
+    const minSpan = 16;
+    if (max - min < minSpan) {
+      const pad = Math.ceil((minSpan - (max - min)) / 2);
+      min -= pad;
+      max += pad;
+    }
+    this.minMidi = Math.max(24, min);
+    this.maxMidi = Math.min(108, max);
+  }
+
+  setVocalNotes(notes, minNote = null, maxNote = null) {
+    this.rawVocalNotes = Array.isArray(notes) ? notes : [];
+    this.rawMinNote = minNote;
+    this.rawMaxNote = maxNote;
+    this._applyVocalNotesAndRange();
     this.resetHistory();
+  }
+
+  /**
+   * Updates target melody transposition in semitones and shifts the piano-roll range.
+   *
+   * @param {number} semitones
+   */
+  setTranspose(semitones) {
+    const next = clampTranspose(semitones);
+    if (next === this.transposeSemitones) {
+      return;
+    }
+    this.transposeSemitones = next;
+    this._applyVocalNotesAndRange();
   }
 
   resetHistory() {

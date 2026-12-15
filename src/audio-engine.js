@@ -4,6 +4,7 @@ import Soundfont from 'soundfont-player';
 import instrumentNames from './instruments';
 import { PROGRAM_CHANGE, NOTE_ON, NOTE_OFF } from './midi-events';
 import { parseMidiFile, secondsToTick, tickToSeconds, guessVocalTrack } from './midi-parser';
+import { clampTranspose, transposeNote } from './pitch-utils';
 
 /**
  * Generates a short synthesized drum hit on MIDI channel 10 using Web Audio primitives.
@@ -104,6 +105,7 @@ export class AudioEngine {
     this.song = null;
     this.vocalTrackIndex = null;
     this.vocalMuted = false;
+    this.transposeSemitones = 0;
 
     this._playing = false;
     this._baseTimeSec = 0;
@@ -345,6 +347,7 @@ export class AudioEngine {
     this.song = song;
     this.player = player;
     this.activePrograms.clear();
+    this.transposeSemitones = 0;
     this._baseTimeSec = 0;
     this._playStartedMs = 0;
 
@@ -391,7 +394,8 @@ export class AudioEngine {
       }
 
       const gain = Math.max(0.05, Math.min(1, (event.velocity / 100) * 0.8));
-      const audioNode = instrument.play(event.noteNumber, this.audioContext.currentTime, { gain });
+      const playedNote = transposeNote(event.noteNumber, this.transposeSemitones);
+      const audioNode = instrument.play(playedNote, this.audioContext.currentTime, { gain });
       if (audioNode) {
         this.notesOn.set(noteCode, audioNode);
       }
@@ -499,6 +503,25 @@ export class AudioEngine {
     if (this.vocalMuted) {
       this.stopAllNotes();
     }
+  }
+
+  /**
+   * Shifts melodic MIDI playback by `semitones` (percussion on channel 10 is kept unchanged).
+   *
+   * @param {number} semitones
+   * @returns {number} Clamped transposition value.
+   */
+  setTranspose(semitones) {
+    const next = clampTranspose(semitones);
+    if (next !== this.transposeSemitones) {
+      this.transposeSemitones = next;
+      this.stopAllNotes();
+    }
+    return this.transposeSemitones;
+  }
+
+  getTranspose() {
+    return this.transposeSemitones;
   }
 
   isPlaying() {

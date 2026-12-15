@@ -6,6 +6,10 @@ import {
   midiToNoteName,
   getPitchAccuracy,
   computeRms,
+  clampTranspose,
+  transposeNote,
+  formatTranspose,
+  getIntervalLabel,
 } from './pitch-utils';
 
 describe('pitch-utils', () => {
@@ -44,5 +48,27 @@ describe('pitch-utils', () => {
     expect(computeRms(new Float32Array(0))).toBe(0);
     expect(computeRms(new Float32Array([0, 0, 0, 0]))).toBe(0);
     expect(computeRms(new Float32Array([0.5, -0.5, 0.5, -0.5]))).toBeCloseTo(0.5, 6);
+  });
+
+  it('clamps, shifts, and formats transposition intervals', () => {
+    expect(clampTranspose(12.4)).toBe(12);
+    expect(clampTranspose(99)).toBe(24);
+    expect(clampTranspose(-99)).toBe(-24);
+    expect(clampTranspose(NaN)).toBe(0);
+
+    expect(transposeNote(60, 12)).toBe(72);
+    expect(transposeNote(60, -5)).toBe(55);
+    expect(transposeNote(120, 12)).toBe(127);
+    expect(transposeNote(5, -12)).toBe(0);
+
+    expect(formatTranspose(0)).toBe('0 st');
+    expect(formatTranspose(12)).toBe('+12 st (+1 oct)');
+    expect(formatTranspose(-24)).toBe('-24 st (-2 oct)');
+    expect(formatTranspose(3)).toBe('+3 st');
+
+    expect(getIntervalLabel(0)).toBe('0 (Original)');
+    expect(getIntervalLabel(7)).toBe('+7 (+Perfect 5th)');
+    expect(getIntervalLabel(-12)).toBe('-12 (-1 Octave)');
+    expect(getIntervalLabel(14)).toBe('+14 (+1 Oct + Major 2nd)');
   });
 });
