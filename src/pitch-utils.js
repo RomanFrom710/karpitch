@@ -28,6 +28,20 @@ export function midiToFrequency(midi) {
 }
 
 /**
+ * Formats a MIDI note number as a pitch class name without octave (e.g. "A", "C#").
+ *
+ * @param {number} midi
+ * @returns {string}
+ */
+export function midiToPitchClass(midi) {
+  if (!Number.isFinite(midi)) {
+    return '—';
+  }
+  const rounded = Math.round(midi);
+  return NOTE_NAMES[((rounded % 12) + 12) % 12];
+}
+
+/**
  * Formats a MIDI note number as a standard pitch name (e.g. "A4", "C#3").
  *
  * @param {number} midi
@@ -38,9 +52,8 @@ export function midiToNoteName(midi) {
     return '—';
   }
   const rounded = Math.round(midi);
-  const noteName = NOTE_NAMES[((rounded % 12) + 12) % 12];
   const octave = Math.floor(rounded / 12) - 1;
-  return `${noteName}${octave}`;
+  return `${midiToPitchClass(rounded)}${octave}`;
 }
 
 /**

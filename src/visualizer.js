@@ -4,6 +4,7 @@ import {
   MAX_VOCAL_HZ,
   DEFAULT_CLARITY_THRESHOLD,
   frequencyToMidi,
+  midiToPitchClass,
   midiToNoteName,
   getPitchAccuracy,
 } from './pitch-utils';
@@ -276,7 +277,7 @@ export class PianoRollVisualizer {
     ctx.clip();
 
     if (this.vocalNotes.length > 0) {
-      this._drawTargetNotes(ctx, songTimeSec, playheadX, pxPerSec);
+      this._drawTargetNotes(ctx, songTimeSec, playheadX, pxPerSec, plotLeft);
     }
 
     // Playhead line
@@ -336,10 +337,14 @@ export class PianoRollVisualizer {
     }
   }
 
-  _drawTargetNotes(ctx, songTimeSec, playheadX, pxPerSec) {
+  _drawTargetNotes(ctx, songTimeSec, playheadX, pxPerSec, plotLeft) {
     const windowStart = songTimeSec - PAST_WINDOW_SEC;
     const windowEnd = songTimeSec + FUTURE_WINDOW_SEC;
-    const barHeight = Math.max(8, Math.min(18, Math.abs(this._midiToY(61) - this._midiToY(60)) * 0.78));
+    const semitoneHeight = Math.abs(this._midiToY(61) - this._midiToY(60));
+    const barHeight = Math.max(14, Math.min(22, semitoneHeight * 0.85));
+
+    ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+    ctx.textBaseline = 'middle';
 
     for (let i = 0; i < this.vocalNotes.length; i += 1) {
       const note = this.vocalNotes[i];
@@ -352,11 +357,12 @@ export class PianoRollVisualizer {
 
       const x = playheadX + (note.startSec - songTimeSec) * pxPerSec;
       const w = Math.max(4, (note.endSec - note.startSec) * pxPerSec);
-      const y = this._midiToY(note.noteNumber) - barHeight / 2;
+      const centerY = this._midiToY(note.noteNumber);
+      const y = centerY - barHeight / 2;
       const isActive = note.startSec <= songTimeSec && note.endSec >= songTimeSec;
 
-      ctx.fillStyle = isActive ? '#6366f1' : 'rgba(99, 102, 241, 0.45)';
-      ctx.strokeStyle = isActive ? '#a5b4fc' : 'rgba(165, 180, 252, 0.35)';
+      ctx.fillStyle = isActive ? '#6366f1' : 'rgba(99, 102, 241, 0.52)';
+      ctx.strokeStyle = isActive ? '#c7d2fe' : 'rgba(165, 180, 252, 0.45)';
       ctx.lineWidth = isActive ? 1.5 : 1;
 
       ctx.beginPath();
@@ -367,6 +373,26 @@ export class PianoRollVisualizer {
       }
       ctx.fill();
       ctx.stroke();
+
+      if (w >= 14) {
+        const label = midiToPitchClass(note.noteNumber);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 2, y, Math.max(0, w - 4), barHeight);
+        ctx.clip();
+
+        ctx.fillStyle = isActive ? '#f8fafc' : '#e2e8f0';
+        if (w < 34) {
+          ctx.textAlign = 'center';
+          ctx.fillText(label, x + w / 2, centerY + 0.5);
+        } else {
+          ctx.textAlign = 'left';
+          const textX = Math.max(x + 6, plotLeft + 6);
+          ctx.fillText(label, textX, centerY + 0.5);
+        }
+
+        ctx.restore();
+      }
     }
   }
 

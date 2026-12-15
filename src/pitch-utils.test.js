@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   frequencyToMidi,
   midiToFrequency,
+  midiToPitchClass,
   midiToNoteName,
   getPitchAccuracy,
 } from './pitch-utils';
@@ -17,7 +18,13 @@ describe('pitch-utils', () => {
     expect(midiToFrequency(60)).toBeCloseTo(261.6256, 4);
   });
 
-  it('formats MIDI note numbers to standard note names', () => {
+  it('formats MIDI note numbers to pitch classes and full note names', () => {
+    expect(midiToPitchClass(60)).toBe('C');
+    expect(midiToPitchClass(61)).toBe('C#');
+    expect(midiToPitchClass(69)).toBe('A');
+    expect(midiToPitchClass(71)).toBe('B');
+    expect(midiToPitchClass(NaN)).toBe('—');
+
     expect(midiToNoteName(69)).toBe('A4');
     expect(midiToNoteName(60)).toBe('C4');
     expect(midiToNoteName(61)).toBe('C#4');
