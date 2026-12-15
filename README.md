@@ -8,6 +8,7 @@ Browser-based `.kar` and `.mid` karaoke player with real-time microphone pitch d
 - **Synchronized Karaoke Lyrics**: Extracts `Text Event` and `Lyric` meta-events with automatic UTF-8 / Windows-1251 decoding and syllable-by-syllable highlighting.
 - **Logarithmic Piano-Roll Visualizer**: Displays target vocal track notes alongside your live microphone pitch trail (powered by `pitchy`) with real-time intonation accuracy feedback.
 - **Vocal Track Controls**: Auto-detects the melody track, lets you switch the target track or mute the vocal guide instrument, and supports play/pause/stop/seek.
+- **Key Transposition**: Transpose melodic playback and target pitch visualization using quick `±1 Oct` buttons, fine interval steps (`±1`, `±2`, `±5` semitones), or an exact interval selector (`-24` to `+24` semitones) while keeping channel 10 percussion unchanged.
 
 ## Getting Started
 

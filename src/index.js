@@ -2,6 +2,13 @@ import instrumentNames from './instruments';
 import { AudioEngine } from './audio-engine';
 import { LyricsView } from './lyrics-view';
 import { PianoRollVisualizer } from './visualizer';
+import {
+  MIN_TRANSPOSE_SEMITONES,
+  MAX_TRANSPOSE_SEMITONES,
+  clampTranspose,
+  formatTranspose,
+  getIntervalLabel,
+} from './pitch-utils';
 
 const dropZone = document.getElementById('drop');
 const fileInput = document.getElementById('file-input');
@@ -28,6 +35,9 @@ const seekBar = document.getElementById('seek-bar');
 const timeDisplay = document.getElementById('time-display');
 const vocalTrackSelect = document.getElementById('vocal-track');
 const muteVocalCheckbox = document.getElementById('mute-vocal');
+const transposeButtons = Array.from(document.querySelectorAll('[data-transpose-delta]'));
+const transposeResetBtn = document.getElementById('transpose-reset');
+const transposeSelect = document.getElementById('transpose-select');
 
 const canvas = document.getElementById('canvas');
 const lyricsContainer = document.getElementById('lyrics');
@@ -54,6 +64,24 @@ function clearError() {
   errorMessageEl.textContent = '';
 }
 
+function updateTransposeUi() {
+  const ready = Boolean(currentSong) && !isLoadingSong;
+  const current = audioEngine.getTranspose();
+
+  transposeResetBtn.textContent = formatTranspose(current);
+  transposeResetBtn.classList.toggle('is-transposed', current !== 0);
+  transposeResetBtn.disabled = !ready || current === 0;
+  transposeSelect.value = String(current);
+  transposeSelect.disabled = !ready;
+
+  for (const btn of transposeButtons) {
+    const delta = Number(btn.dataset.transposeDelta);
+    const atMinLimit = delta < 0 && current <= MIN_TRANSPOSE_SEMITONES;
+    const atMaxLimit = delta > 0 && current >= MAX_TRANSPOSE_SEMITONES;
+    btn.disabled = !ready || atMinLimit || atMaxLimit;
+  }
+}
+
 function updateTransportUi() {
   const ready = Boolean(currentSong) && !isLoadingSong;
   playPauseBtn.disabled = !ready;
@@ -62,6 +90,7 @@ function updateTransportUi() {
   vocalTrackSelect.disabled = !ready;
   muteVocalCheckbox.disabled = !ready;
   playPauseBtn.textContent = audioEngine.isPlaying() ? 'Pause' : 'Play';
+  updateTransposeUi();
 }
 
 function updateTimeUi(currentSec) {
@@ -80,6 +109,24 @@ function updateTimeUi(currentSec) {
 function formatInstrumentLabel(programNumber) {
   const raw = instrumentNames[programNumber] || instrumentNames[0];
   return raw.replace(/_/g, ' ');
+}
+
+function populateTransposeSelect() {
+  transposeSelect.innerHTML = '';
+  for (let semitones = MAX_TRANSPOSE_SEMITONES; semitones >= MIN_TRANSPOSE_SEMITONES; semitones -= 1) {
+    const opt = document.createElement('option');
+    opt.value = String(semitones);
+    opt.textContent = getIntervalLabel(semitones);
+    transposeSelect.appendChild(opt);
+  }
+  transposeSelect.value = '0';
+}
+
+function setTransposition(semitones) {
+  const clamped = clampTranspose(semitones);
+  audioEngine.setTranspose(clamped);
+  visualizer.setTranspose(clamped);
+  updateTransposeUi();
 }
 
 function populateVocalTrackSelect(song, defaultVocalTrack) {
@@ -269,6 +316,7 @@ async function handleFileSelection(file) {
     lyricsView.setLyrics(song.lyrics);
     populateVocalTrackSelect(song, vocalTrack);
     applySelectedVocalTrack();
+    setTransposition(0);
     updateTimeUi(0);
   } catch (err) {
     currentSong = null;
@@ -337,6 +385,21 @@ muteVocalCheckbox.addEventListener('change', () => {
   audioEngine.setVocalMuted(muteVocalCheckbox.checked);
 });
 
+for (const btn of transposeButtons) {
+  btn.addEventListener('click', () => {
+    const delta = Number(btn.dataset.transposeDelta);
+    setTransposition(audioEngine.getTranspose() + delta);
+  });
+}
+
+transposeResetBtn.addEventListener('click', () => {
+  setTransposition(0);
+});
+
+transposeSelect.addEventListener('change', () => {
+  setTransposition(Number(transposeSelect.value));
+});
+
 seekBar.addEventListener('input', () => {
   isSeeking = true;
   const targetSec = Number(seekBar.value);
@@ -396,6 +459,7 @@ window.addEventListener('keydown', (e) => {
   playPauseBtn.click();
 });
 
+populateTransposeSelect();
 updateTransportUi();
 updateTimeUi(0);
 refreshMicDevices();

@@ -72,6 +72,22 @@
           <span>Mute vocal guide</span>
         </label>
       </div>
+
+      <div class="transpose-group" role="group" aria-label="Transposition controls">
+        <span class="track-label">Transpose</span>
+        <div class="transpose-buttons">
+          <button class="btn btn-step btn-octave" type="button" data-transpose-delta="-12" title="Transpose down 1 octave (-12 semitones)" disabled>-1 Oct</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="-5" title="Transpose down a perfect 4th (-5 semitones)" disabled>-5</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="-2" title="Transpose down a whole tone (-2 semitones)" disabled>-2</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="-1" title="Transpose down 1 semitone" disabled>-1</button>
+          <button id="transpose-reset" class="btn btn-transpose-value" type="button" title="Reset transposition to 0 semitones" disabled>0 st</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="1" title="Transpose up 1 semitone" disabled>+1</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="2" title="Transpose up a whole tone (+2 semitones)" disabled>+2</button>
+          <button class="btn btn-step" type="button" data-transpose-delta="5" title="Transpose up a perfect 4th (+5 semitones)" disabled>+5</button>
+          <button class="btn btn-step btn-octave" type="button" data-transpose-delta="12" title="Transpose up 1 octave (+12 semitones)" disabled>+1 Oct</button>
+        </div>
+        <select id="transpose-select" class="select-input select-transpose" aria-label="Exact transposition interval" disabled></select>
+      </div>
     </section>
 
     <main class="stage">

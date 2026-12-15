@@ -109,6 +109,51 @@ body {
   max-width: 190px;
 }
 
+.transpose-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-basis: 100%;
+  padding-top: 10px;
+  border-top: 1px solid rgba(51, 65, 85, 0.55);
+}
+
+.transpose-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-step {
+  padding: 5px 9px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-octave {
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #c7d2fe;
+}
+
+.btn-transpose-value {
+  padding: 5px 11px;
+  min-width: 68px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-transpose-value.is-transposed {
+  border-color: rgba(99, 102, 241, 0.75);
+  background: rgba(99, 102, 241, 0.22);
+  color: #e0e7ff;
+}
+
+.select-transpose {
+  max-width: 210px;
+}
+
 .error-banner {
   display: flex;
   align-items: center;
