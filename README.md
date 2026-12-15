@@ -1,5 +1,7 @@
 # Karpitch
 
+**Live demo:** https://romanfrom710.github.io/karpitch/
+
 Browser-based `.kar` and `.mid` karaoke player with real-time microphone pitch detection and a scrolling piano-roll visualizer.
 
 ## Features
